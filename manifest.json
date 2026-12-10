@@ -1,0 +1,13 @@
+
+{
+  "name": "حساباتی بابەتی ئەورووپی",
+  "short_name": "حساباتی ئەورووپی",
+  "description": "ئەپێکی حساباتی کاڵا و کۆگا",
+  "lang": "ckb",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f2",
+  "theme_color": "#174b3b",
+  "icons": []
+}
