@@ -44,6 +44,7 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 .profit-negative{color:#b12d2d!important}
 .warning{background:#fff4df;color:#855b16;padding:11px;border-radius:10px;font-size:12px;line-height:1.8;margin-top:10px}
 .profit-period{font-size:12px;color:#78877f;margin-bottom:10px}
+.backup-text{width:100%;height:240px;direction:ltr;text-align:left;font-size:11px;padding:10px;border:1px solid #ccd8d0;border-radius:9px;resize:vertical}
 @media(max-width:360px){nav button{font-size:10px}.card strong{font-size:16px}}
 </style>
 </head>
@@ -142,7 +143,6 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 
 <section id="profit" class="page">
 <h3>📈 حساباتی قازانج</h3>
-
 <div class="panel">
 <h3 class="profit-title">قازانجی ئەمڕۆ</h3>
 <div class="profit-period" id="dailyPeriod"></div>
@@ -193,8 +193,8 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 <section id="backup" class="page">
 <h3>پاراستن و گەڕاندنەوەی زانیارییەکان</h3>
 <div class="panel">
-<p>بۆ پاراستنی زانیارییەکانت، فایلێکی پاشەکەوت دابەزێنە.</p>
-<button class="primary" onclick="backupData()">⬇️ دابەزاندنی پاشەکەوت</button>
+<p>بۆ پاراستنی زانیارییەکانت، فایلێکی پاشەکەوت دروست بکە.</p>
+<button class="primary" onclick="backupData()">💾 پاشەکەوتکردنی زانیارییەکان</button>
 </div>
 <div class="panel">
 <h3>گەڕاندنەوەی پاشەکەوت</h3>
@@ -447,7 +447,6 @@ $('saveEdit').addEventListener('click',function(){
 
   x.name=name;
   x.amount=amount;
-
  }else{
   let qty=Number($('editQty').value);
   let price=Number($('editPrice').value);
@@ -467,14 +466,10 @@ $('saveEdit').addEventListener('click',function(){
   x.price=price;
 
   if(type==='sales')x.received=qty*price;
-
-  if(type==='buys'){
-   x.supplier=$('editSupplier').value.trim();
-  }
+  if(type==='buys')x.supplier=$('editSupplier').value.trim();
  }
 
  x.date=date;
-
  closeEdit();
  save();
  alert('دەستکارییەکە پاشەکەوت کرا');
@@ -550,7 +545,7 @@ function renderList(id,arr,type){
 
 function renderStock(){
  let q=($('stockSearch').value||'').trim().toLowerCase();
- let names=allProducts().filter(n=>n.toLowerCase().includes(q));
+ let names=allProducts().filter(n=>String(n).toLowerCase().includes(q));
 
  $('stockList').innerHTML=names.length?names.map(n=>{
   let qty=stockFor(n);
@@ -601,23 +596,14 @@ function fifoProfit(startDate,endDate){
  });
 
  const inventory={};
- let sales=0;
- let cost=0;
- let missingQty=0;
- let saleQty=0;
+ let sales=0,cost=0,missingQty=0,saleQty=0;
 
  for(const e of events){
   if(!e.name)continue;
-
   if(!inventory[e.name])inventory[e.name]=[];
 
   if(e.kind==='buy'){
-   if(e.qty>0){
-    inventory[e.name].push({
-     qty:e.qty,
-     price:e.price
-    });
-   }
+   if(e.qty>0)inventory[e.name].push({qty:e.qty,price:e.price});
    continue;
   }
 
@@ -634,9 +620,7 @@ function fifoProfit(startDate,endDate){
    remaining-=used;
    batch.qty-=used;
 
-   if(batch.qty<=0.0000001){
-    inventory[e.name].shift();
-   }
+   if(batch.qty<=0.0000001)inventory[e.name].shift();
   }
 
   if(e.date>=startDate && e.date<=endDate){
@@ -708,13 +692,9 @@ function renderProfitReports(){
 
  $('totalPeriod').textContent='لە '+start+' تا '+end;
 
- const daily=fifoProfit(d,d);
- const monthly=fifoProfit(monthStart,d);
- const overall=fifoProfit(start,end);
-
- showProfit('daily',daily);
- showProfit('monthly',monthly);
- showProfit('total',overall);
+ showProfit('daily',fifoProfit(d,d));
+ showProfit('monthly',fifoProfit(monthStart,d));
+ showProfit('total',fifoProfit(start,end));
 }
 
 function renderAll(){
@@ -754,15 +734,112 @@ function renderAll(){
  renderProfitReports();
 }
 
-function backupData(){
- let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
- let url=URL.createObjectURL(blob);
- let a=document.createElement('a');
- a.href=url;
- a.download='european-accounting-backup.json';
- a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+/* پاشەکەوتی چاککراو */
+
+function showBackupFallback(json){
+ const old=$('backupFallback');
+ if(old)old.remove();
+
+ const box=document.createElement('div');
+ box.id='backupFallback';
+ box.style.cssText='position:fixed;inset:0;background:#000b;z-index:99999;padding:12px;overflow:auto;';
+
+ box.innerHTML=`
+ <div style="background:white;border-radius:15px;padding:16px;margin:20px auto;max-width:600px;direction:rtl">
+  <h3>💾 پاشەکەوتی زانیارییەکان</h3>
+  <p style="font-size:13px;line-height:1.9;color:#555">
+   مۆبایلەکەت نەتوانی فایلەکە دابەزێنێت.
+   دوگمەی کۆپیکردن بەکاربهێنە، یان هەموو دەقەکە هەڵبژێرە و کۆپی بکە.
+   پاشان لە فایلێکی نوێ بە ناوی
+   <b>european-accounting-backup.json</b>
+   پاشەکەوتی بکە.
+  </p>
+  <textarea id="backupText" class="backup-text" readonly></textarea>
+  <button type="button" class="primary" id="copyBackup">📋 کۆپیکردنی پاشەکەوت</button>
+  <button type="button" class="primary danger" id="closeBackup">داخستن</button>
+ </div>`;
+
+ document.body.appendChild(box);
+ $('backupText').value=json;
+
+ $('copyBackup').onclick=async()=>{
+  const area=$('backupText');
+  try{
+   if(navigator.clipboard && navigator.clipboard.writeText){
+    await navigator.clipboard.writeText(json);
+    alert('زانیارییەکان کۆپی کران. ئێستا لە فایلێکی نوێ دایانبنێ.');
+    return;
+   }
+  }catch(e){}
+
+  area.focus();
+  area.select();
+  area.setSelectionRange(0,area.value.length);
+
+  let copied=false;
+  try{copied=document.execCommand('copy');}catch(e){}
+
+  alert(copied?
+   'هەوڵی کۆپیکردن سەرکەوتوو بوو. لە Notepad دایبنێ.':
+   'دەقەکە هەڵبژێرە و لەسەر کۆپی بکە.');
+ };
+
+ $('closeBackup').onclick=()=>box.remove();
 }
+
+async function backupData(){
+ let json;
+
+ try{
+  json=JSON.stringify(db,null,2);
+  const fileName='european-accounting-backup.json';
+
+  if(navigator.share && navigator.canShare && typeof File!=='undefined'){
+   const file=new File([json],fileName,{type:'application/json'});
+
+   if(navigator.canShare({files:[file]})){
+    await navigator.share({
+     files:[file],
+     title:'پاشەکەوتی حسابات',
+     text:'پاشەکەوتی حساباتی بابەتی ئەورووپی'
+    });
+    return;
+   }
+  }
+ }catch(e){
+  if(e && e.name==='AbortError')return;
+ }
+
+ // هەوڵی دابەزاندنی ئاسایی
+ try{
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+
+  a.href=url;
+  a.download='european-accounting-backup.json';
+  a.style.display='none';
+  document.body.appendChild(a);
+  a.click();
+
+  setTimeout(()=>{
+   URL.revokeObjectURL(url);
+   a.remove();
+  },3000);
+
+  // لە WebView ئەگەر دابەزاندن پشتگیری نەکرا، ڕێگای کۆپی پیشان دەدرێت
+  setTimeout(()=>{
+   if(!$('backupFallback')){
+    showBackupFallback(json);
+   }
+  },1200);
+
+ }catch(e){
+  showBackupFallback(json);
+ }
+}
+
+/* گەڕاندنەوەی پاشەکەوت */
 
 function restoreData(){
  let file=$('restoreFile').files[0];
@@ -778,19 +855,28 @@ function restoreData(){
   try{
    let d=JSON.parse(r.result);
 
-   if(!d||!Array.isArray(d.buys)||!Array.isArray(d.sales)||!Array.isArray(d.expenses))throw Error();
+   if(!d||!Array.isArray(d.buys)||!Array.isArray(d.sales)||!Array.isArray(d.expenses)){
+    throw Error('invalid backup');
+   }
 
    if(!confirm('دڵنیایت؟ زانیارییەکانی ئێستا بە پاشەکەوتەکە دەگۆڕدرێن.'))return;
 
-   db={buys:d.buys,sales:d.sales,expenses:d.expenses};
+   db={
+    buys:d.buys,
+    sales:d.sales,
+    expenses:d.expenses
+   };
+
    save();
+   $('restoreFile').value='';
    alert('پاشەکەوت گەڕێندرایەوە');
 
   }catch(e){
-   alert('فایلی پاشەکەوت دروست نییە');
+   alert('فایلی پاشەکەوت دروست نییە یان زیانی پێگەیشتووە');
   }
  };
 
+ r.onerror=()=>alert('نەتوانرا فایلەکە بخوێندرێتەوە');
  r.readAsText(file);
 }
 
@@ -825,9 +911,7 @@ document.addEventListener('click',function(e){
   return;
  }
 
- if(del){
-  deleteRecord(del.dataset.delete,del.dataset.id);
- }
+ if(del)deleteRecord(del.dataset.delete,del.dataset.id);
 });
 
 renderAll();
