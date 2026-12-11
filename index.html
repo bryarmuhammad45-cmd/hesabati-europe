@@ -39,6 +39,11 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 .modal{display:none;position:fixed;inset:0;background:#0009;z-index:9999;padding:18px;overflow-y:auto}
 .modal-box{background:white;max-width:450px;margin:35px auto;padding:18px;border-radius:16px}
 .modal-box h3{margin-top:0}
+.profit-title{color:#174b3b;margin:5px 0 12px}
+.profit-positive{color:#187447!important}
+.profit-negative{color:#b12d2d!important}
+.warning{background:#fff4df;color:#855b16;padding:11px;border-radius:10px;font-size:12px;line-height:1.8;margin-top:10px}
+.profit-period{font-size:12px;color:#78877f;margin-bottom:10px}
 @media(max-width:360px){nav button{font-size:10px}.card strong{font-size:16px}}
 </style>
 </head>
@@ -58,6 +63,7 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 <button data-page="stock">📦<br>کۆگا</button>
 <button data-page="expense">💸<br>خەرجی</button>
 <button data-page="report">📊<br>ڕاپۆرت</button>
+<button data-page="profit">📈<br>قازانج</button>
 <button data-page="backup">💾<br>پاراستن</button>
 </nav>
 
@@ -134,6 +140,56 @@ footer{text-align:center;color:#87958d;font-size:11px;padding:20px}
 <div class="panel"><h3>پوختەی مامەڵەکان</h3><div id="reportDetails"></div></div>
 </section>
 
+<section id="profit" class="page">
+<h3>📈 حساباتی قازانج</h3>
+
+<div class="panel">
+<h3 class="profit-title">قازانجی ئەمڕۆ</h3>
+<div class="profit-period" id="dailyPeriod"></div>
+<div class="cards">
+<div class="card"><small>فرۆشتن</small><strong id="dailySales">0</strong></div>
+<div class="card"><small>تێچووی کاڵا</small><strong id="dailyCost">0</strong></div>
+<div class="card"><small>قازانجی پێش خەرجی</small><strong id="dailyGross">0</strong></div>
+<div class="card"><small>خەرجی</small><strong id="dailyExpense">0</strong></div>
+<div class="card"><small>قازانجی پاک</small><strong id="dailyNet">0</strong></div>
+</div>
+<div id="dailyWarning"></div>
+</div>
+
+<div class="panel">
+<h3 class="profit-title">قازانجی ئەم مانگە</h3>
+<div class="profit-period" id="monthlyPeriod"></div>
+<div class="cards">
+<div class="card"><small>فرۆشتن</small><strong id="monthlySales">0</strong></div>
+<div class="card"><small>تێچووی کاڵا</small><strong id="monthlyCost">0</strong></div>
+<div class="card"><small>قازانجی پێش خەرجی</small><strong id="monthlyGross">0</strong></div>
+<div class="card"><small>خەرجی</small><strong id="monthlyExpense">0</strong></div>
+<div class="card"><small>قازانجی پاک</small><strong id="monthlyNet">0</strong></div>
+</div>
+<div id="monthlyWarning"></div>
+</div>
+
+<div class="panel">
+<h3 class="profit-title">قازانجی گشتی لە سەرەتای تۆمارەکانەوە</h3>
+<div class="profit-period" id="totalPeriod"></div>
+<div class="cards">
+<div class="card"><small>فرۆشتنی گشتی</small><strong id="totalSalesProfit">0</strong></div>
+<div class="card"><small>تێچووی کاڵای فرۆشراو</small><strong id="totalCostProfit">0</strong></div>
+<div class="card"><small>قازانجی پێش خەرجی</small><strong id="totalGrossProfit">0</strong></div>
+<div class="card"><small>خەرجییە گشتییەکان</small><strong id="totalExpenseProfit">0</strong></div>
+<div class="card"><small>قازانجی پاکی گشتی</small><strong id="totalNetProfit">0</strong></div>
+</div>
+<div id="totalWarning"></div>
+</div>
+
+<div class="panel">
+<h3>ڕوونکردنەوەی حساباتی قازانج</h3>
+<p class="muted">قازانجی پێش خەرجی = نرخی فرۆشتن − تێچووی کڕینی کاڵای فرۆشراو.</p>
+<p class="muted">قازانجی پاک = قازانجی پێش خەرجی − خەرجییەکان.</p>
+<p class="muted">تێچووی کاڵا بە شێوازی FIFO حساب دەکرێت؛ واتە ئەو کاڵایانەی زووتر کڕدراون، وەک یەکەم تێچوو حساب دەکرێن.</p>
+</div>
+</section>
+
 <section id="backup" class="page">
 <h3>پاراستن و گەڕاندنەوەی زانیارییەکان</h3>
 <div class="panel">
@@ -183,14 +239,18 @@ try{
  db={buys:[],sales:[],expenses:[]};
 }
 
-db.buys=db.buys||[];
-db.sales=db.sales||[];
-db.expenses=db.expenses||[];
+db.buys=Array.isArray(db.buys)?db.buys:[];
+db.sales=Array.isArray(db.sales)?db.sales:[];
+db.expenses=Array.isArray(db.expenses)?db.expenses:[];
 
 const $=id=>document.getElementById(id);
 const num=id=>Number($(id).value)||0;
 const money=n=>(Number(n)||0).toLocaleString('en-US',{maximumFractionDigits:2})+' د.ع';
-const today=()=>new Date().toISOString().slice(0,10);
+
+const today=()=>{
+ const d=new Date();
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
 
 ['buyDate','sellDate','expenseDate'].forEach(id=>$(id).value=today());
 
@@ -220,9 +280,9 @@ function expenseTotal(){
 }
 
 function stockFor(name){
- let n=String(name).toLowerCase();
- let bought=total(db.buys.filter(x=>String(x.name).toLowerCase()===n),x=>Number(x.qty));
- let sold=total(db.sales.filter(x=>String(x.name).toLowerCase()===n),x=>Number(x.qty));
+ let n=String(name).trim().toLowerCase();
+ let bought=total(db.buys.filter(x=>String(x.name).trim().toLowerCase()===n),x=>Number(x.qty));
+ let sold=total(db.sales.filter(x=>String(x.name).trim().toLowerCase()===n),x=>Number(x.qty));
  return bought-sold;
 }
 
@@ -502,6 +562,161 @@ function renderStock(){
  ).join('');
 }
 
+/* حساباتی قازانج بە FIFO */
+
+function fifoProfit(startDate,endDate){
+ const events=[];
+
+ db.buys.forEach(x=>{
+  if(x.date && x.date<=endDate){
+   events.push({
+    kind:'buy',
+    name:String(x.name||'').trim().toLowerCase(),
+    qty:Number(x.qty)||0,
+    price:Number(x.price)||0,
+    date:x.date,
+    id:Number(x.id)||0
+   });
+  }
+ });
+
+ db.sales.forEach(x=>{
+  if(x.date && x.date<=endDate){
+   events.push({
+    kind:'sale',
+    name:String(x.name||'').trim().toLowerCase(),
+    qty:Number(x.qty)||0,
+    price:Number(x.price)||0,
+    date:x.date,
+    id:Number(x.id)||0
+   });
+  }
+ });
+
+ events.sort((a,b)=>{
+  let dateCompare=a.date.localeCompare(b.date);
+  if(dateCompare!==0)return dateCompare;
+  if(a.kind!==b.kind)return a.kind==='buy'?-1:1;
+  return a.id-b.id;
+ });
+
+ const inventory={};
+ let sales=0;
+ let cost=0;
+ let missingQty=0;
+ let saleQty=0;
+
+ for(const e of events){
+  if(!e.name)continue;
+
+  if(!inventory[e.name])inventory[e.name]=[];
+
+  if(e.kind==='buy'){
+   if(e.qty>0){
+    inventory[e.name].push({
+     qty:e.qty,
+     price:e.price
+    });
+   }
+   continue;
+  }
+
+  if(e.qty<=0)continue;
+
+  let remaining=e.qty;
+  let thisCost=0;
+
+  while(remaining>0 && inventory[e.name].length){
+   let batch=inventory[e.name][0];
+   let used=Math.min(remaining,batch.qty);
+
+   thisCost+=used*batch.price;
+   remaining-=used;
+   batch.qty-=used;
+
+   if(batch.qty<=0.0000001){
+    inventory[e.name].shift();
+   }
+  }
+
+  if(e.date>=startDate && e.date<=endDate){
+   sales+=e.qty*e.price;
+   saleQty+=e.qty;
+   cost+=thisCost;
+   missingQty+=remaining;
+  }
+ }
+
+ const expenses=total(
+  db.expenses.filter(x=>x.date>=startDate && x.date<=endDate),
+  x=>Number(x.amount)||0
+ );
+
+ const gross=sales-cost;
+ const net=gross-expenses;
+
+ return {sales,cost,gross,expenses,net,missingQty,saleQty};
+}
+
+function setProfitCard(id,value){
+ const el=$(id);
+ if(!el)return;
+
+ el.textContent=money(value);
+ el.classList.remove('profit-positive','profit-negative');
+
+ if(value>0)el.classList.add('profit-positive');
+ if(value<0)el.classList.add('profit-negative');
+}
+
+function showProfit(prefix,result){
+ setProfitCard(prefix+'Sales',result.sales);
+ setProfitCard(prefix+'Cost',result.cost);
+ setProfitCard(prefix+'Gross',result.gross);
+ setProfitCard(prefix+'Expense',result.expenses);
+ setProfitCard(prefix+'Net',result.net);
+
+ const warning=$(prefix+'Warning');
+
+ if(result.missingQty>0.0000001){
+  warning.innerHTML=`
+  <div class="warning">
+  ئاگاداری: بۆ ${result.missingQty.toLocaleString('en-US',{maximumFractionDigits:2})} دانە لە کاڵای فرۆشراو، تۆماری کڕینی پێشوو نەدۆزرایەوە.
+  لەبەر ئەوە تێچووی ئەم ژمارەیە لە قازانجدا حساب نەکراوە و قازانجی پیشاندراو تەواو ورد نییە.
+  </div>`;
+ }else{
+  warning.innerHTML='';
+ }
+}
+
+function renderProfitReports(){
+ const d=today();
+ const month=d.slice(0,7);
+ const monthStart=month+'-01';
+
+ $('dailyPeriod').textContent='بەرواری: '+d;
+ $('monthlyPeriod').textContent='مانگی: '+month;
+
+ const allDates=[
+  ...db.buys.map(x=>x.date),
+  ...db.sales.map(x=>x.date),
+  ...db.expenses.map(x=>x.date)
+ ].filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+
+ const start=allDates.length?allDates[0]:d;
+ const end=allDates.length?allDates[allDates.length-1]:d;
+
+ $('totalPeriod').textContent='لە '+start+' تا '+end;
+
+ const daily=fifoProfit(d,d);
+ const monthly=fifoProfit(monthStart,d);
+ const overall=fifoProfit(start,end);
+
+ showProfit('daily',daily);
+ showProfit('monthly',monthly);
+ showProfit('total',overall);
+}
+
 function renderAll(){
  $('homeBuy').textContent=money(buyTotal());
  $('homeSell').textContent=money(sellTotal());
@@ -535,6 +750,8 @@ function renderAll(){
  $('recent').innerHTML=recent.length?recent.map(x=>
   `<div class="item"><span>${esc(x.type)}: ${esc(x.name)}</span><b>${esc(x.date||'')}</b></div>`
  ).join(''):'<div class="empty">هێشتا هیچ مامەڵەیەک تۆمار نەکراوە</div>';
+
+ renderProfitReports();
 }
 
 function backupData(){
@@ -595,6 +812,8 @@ $('nav').addEventListener('click',e=>{
 
  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
  $(b.dataset.page).classList.add('active');
+
+ if(b.dataset.page==='profit')renderProfitReports();
 });
 
 document.addEventListener('click',function(e){
